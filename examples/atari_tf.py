@@ -11,26 +11,31 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+"""使用卷积 CfC 策略进行 Atari 行为克隆的 TensorFlow 示例。"""
 
 import tensorflow as tf
 
 # import gymnasium
-import ale_py
+import ale_py  # noqa: F401  # 为 Atari 环境注册提供导入副作用。
 from ray.rllib.env.wrappers.atari_wrappers import wrap_deepmind
 from ncps.tf import CfC
 import numpy as np
 from ncps.datasets.tf import AtariCloningDatasetTF
 
 
-# Not used in this example
 class ConvBlock(tf.keras.models.Sequential):
+    """保留作参考的旧版卷积堆叠。
+
+    当前真正使用的是下方的 IMPALA 风格卷积块，效果通常更好。
+    """
+
     def __init__(self):
         super(ConvBlock, self).__init__(
             [
                 tf.keras.Input((84, 84, 4)),
                 tf.keras.layers.Lambda(
                     lambda x: tf.cast(x, tf.float32) / 255.0
-                ),  # normalize input
+                ),  # 归一化输入
                 tf.keras.layers.Conv2D(
                     64, 5, padding="same", activation="relu", strides=2
                 ),
@@ -49,6 +54,8 @@ class ConvBlock(tf.keras.models.Sequential):
 
 
 class ImpalaConvLayer(tf.keras.models.Sequential):
+    """IMPALA 编码器中的单个卷积 + 归一化 + ReLU 模块。"""
+
     def __init__(self, filters, kernel_size, strides, padding="valid", use_bias=False):
         super(ImpalaConvLayer, self).__init__(
             [
@@ -69,6 +76,8 @@ class ImpalaConvLayer(tf.keras.models.Sequential):
 
 
 class ImpalaConvBlock(tf.keras.models.Sequential):
+    """用于 Atari 观测的紧凑型特征提取器。"""
+
     def __init__(self):
         super(ImpalaConvBlock, self).__init__(
             [
@@ -82,21 +91,28 @@ class ImpalaConvBlock(tf.keras.models.Sequential):
 
 
 class ConvCfC(tf.keras.Model):
+    """先做逐时刻 CNN 编码，再接 CfC 循环策略头。"""
+
     def __init__(self, n_actions):
         super().__init__()
         self.conv_block = ImpalaConvBlock()
+        # ``TimeDistributed`` 会把同一个 CNN 应用到序列中的每一帧。
         self.td_conv = tf.keras.layers.TimeDistributed(self.conv_block)
         self.rnn = CfC(64, return_sequences=True, return_state=True)
         self.linear = tf.keras.layers.Dense(n_actions)
 
     def get_initial_states(self, batch_size=1):
+        """为新回合创建初始循环状态。"""
+
         return self.rnn.cell.get_initial_state(batch_size=batch_size, dtype=tf.float32)
 
     def call(self, x, training=None, **kwargs):
+        """同时支持批量训练和带状态的闭环推理。"""
+
         has_hx = isinstance(x, list) or isinstance(x, tuple)
         initial_state = None
         if has_hx:
-            # additional inputs are passed as a tuple
+            # 闭环推理模式下会传入 ``(observations, previous_state)``。
             x, initial_state = x
 
         x = self.td_conv(x, training=training)
@@ -108,16 +124,18 @@ class ConvCfC(tf.keras.Model):
 
 
 def run_closed_loop(model, env, num_episodes=None):
+    """在环境中运行训练好的模型，并持续保留 CfC 状态。"""
+
     obs = env.reset()
     hx = model.get_initial_states()
     returns = []
     total_reward = 0
     while True:
-        # add batch and time dimension (with a single element in each)
+        # 策略网络处理的是序列，因此要补上 batch 维和时间维。
         obs = np.expand_dims(np.expand_dims(obs, 0), 0)
         pred, hx = model.predict((obs, hx), verbose=0)
         action = pred[0, 0].argmax()
-        # remove time and batch dimension -> then argmax
+        # 执行贪心动作，并把新的循环状态留给下一步环境交互继续使用。
         # obs, r, term, trunc, _ = env.step(action)
         # done = term or trunc
         obs, r, done, _ = env.step(action)
@@ -127,9 +145,9 @@ def run_closed_loop(model, env, num_episodes=None):
             total_reward = 0
             obs = env.reset()
             hx = model.get_initial_states()
-            # Reset RNN hidden states when episode is over
+            # 新回合开始时必须重置隐藏状态。
             if num_episodes is not None:
-                # Count down the number of episodes
+                # 递减剩余需要评估的回合数。
                 num_episodes = num_episodes - 1
                 if num_episodes == 0:
                     return returns
@@ -140,6 +158,8 @@ def run_closed_loop(model, env, num_episodes=None):
 
 
 class ClosedLoopCallback(tf.keras.callbacks.Callback):
+    """每个 epoch 结束后，在真实环境里评估当前策略。"""
+
     def __init__(self, model, env):
         super().__init__()
         self.model = model
@@ -155,10 +175,12 @@ if __name__ == "__main__":
 
     env = gym.make("ALE/Breakout-v5")
     # env = gymnasium.make("GymV26Environment-v0", env_id="ALE/Breakout-v5")
+    # 在使用离线数据集前，先套上标准 Atari 预处理。
     env = wrap_deepmind(env)
 
+    # 载入专家轨迹，用于离线行为克隆训练。
     data = AtariCloningDatasetTF("breakout")
-    # batch size 32
+    # 数据集辅助类返回的是 ``tf.data.Dataset`` 数据管道。
     trainloader = data.get_dataset(32, split="train")
     valloader = data.get_dataset(32, split="val")
 
@@ -171,11 +193,8 @@ if __name__ == "__main__":
     )
     model.build((None, None, 84, 84, 4))
 
-    # env = gymnasium.make("ALE/Breakout-v5", render_mode="human")
-    # env = wrap_deepmind(env)
-    # run_closed_loop(model, env)
-
     model.summary()
+    # 在离线数据集上训练，同时通过验证集和闭环环境回调进行评估。
     model.fit(
         trainloader,
         epochs=50,
@@ -183,7 +202,7 @@ if __name__ == "__main__":
         callbacks=[ClosedLoopCallback(model, env)],
     )
 
-    # Visualize Atari game and play endlessly
+    # 训练完成后，持续渲染实时闭环回放。
     # env = gymnasium.make("ALE/Breakout-v5", render_mode="human")
     env = gym.make("ALE/Breakout-v5", render_mode="human")
     env = wrap_deepmind(env)

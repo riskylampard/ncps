@@ -14,6 +14,13 @@ Setup and Requirements
 -------------------------------------
 Before we start, we need to install some packages
 
+.. note::
+    The repository versions of this example live in ``examples/atari_torch.py``
+    and ``examples/atari_tf.py``.
+    Due to upstream package compatibility changes, the older ``gym`` /
+    ``ale-py`` / ``ray`` combination shown below is still the most reliable
+    setup for reproducing this example as written.
+
 .. tab-set::
 
     .. tab-item:: PyTorch
@@ -28,7 +35,6 @@ Before we start, we need to install some packages
 
         .. code-block:: bash
 
-            pip3 install -U ncps tensorflow "gymnasium[atari,accept-rom-license]" "ray[rllib]"
             pip3 install ncps tensorflow "ale-py==0.7.4" "ray[rllib]==2.1.0" "gym[atari,accept-rom-license]==0.23.1"
 
 Note that this example uses older versions of ``ale-py``, ``ray`` and ``gym`` due to compatibility issues with the latest versions caused by the deprecation of ``gym`` in favor for the ``gymnasium`` package.

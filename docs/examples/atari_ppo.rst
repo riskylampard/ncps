@@ -271,6 +271,7 @@ Particularly, we branch depending on the ``--render`` argument whether to train 
 
 
 The full source code can be found `here <https://github.com/mlech26l/ncps/blob/master/examples/atari_ppo.py>`_.
+In the repository, this is the file ``examples/atari_ppo.py``.
 
 .. note::
     On a modern desktop machine, it takes about an hour to get to a return of 20, and about 4 hours to reach a return of 50.

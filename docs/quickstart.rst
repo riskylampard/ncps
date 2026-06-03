@@ -56,3 +56,25 @@ Diagram
 
 .. image:: ./img/things.png
    :align: center
+
+Next steps
+=============================
+
+After reading the Quickstart, the easiest way to continue is:
+
+#. Browse the repository example index in ``examples/README.md``
+#. Follow the step-by-step guides in :doc:`examples/index`
+#. Run one of the maintained scripts in ``examples/`` such as ``pt_example.py``,
+   ``atari_torch.py`` or ``atari_tf.py``
+
+The Quickstart introduces the core API and wiring concepts.
+The full runnable scripts live in the repository and are grouped as follows:
+
+- ``examples/pt_example.py``: small PyTorch LTC sequence-learning example
+- ``examples/atari_torch.py``: PyTorch Atari behavior cloning
+- ``examples/atari_tf.py``: TensorFlow Atari behavior cloning
+- ``examples/atari_ppo.py``: reinforcement-learning example with PPO
+
+Some older scripts in ``examples/`` still rely on the legacy ``kerasncp`` API.
+Those are kept as reference examples and are marked as such in
+``examples/README.md``.

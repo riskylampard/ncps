@@ -1,5 +1,10 @@
+"""在 LTC 策略前堆叠 CNN 层的 legacy `kerasncp` 示例。
+
+该脚本使用 LIDAR 碰撞规避数据集，演示如何将 `TimeDistributed`
+特征提取器与 NCP/LTC 控制头组合起来。
+"""
+
 import numpy as np
-import os
 from tensorflow import keras
 import tensorflow as tf
 import kerasncp as kncp
@@ -7,7 +12,8 @@ from kerasncp.tf import LTCCell
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-# Download the dataset (already implemented in keras-ncp)
+
+# 下载 legacy 包中自带的序列数据集。
 (
     (x_train, y_train),
     (x_valid, y_valid),
@@ -16,9 +22,9 @@ print("x_train", str(x_train.shape))
 print("y_train", str(y_train.shape))
 
 
-# Plot the data
 def plot_lidar(lidar, ax):
-    # Helper function for plotting polar-based lidar data
+    """把一帧极坐标 LIDAR 扫描画成笛卡尔坐标图。"""
+
     angles = np.linspace(-2.35, 2.35, len(lidar))
     x = lidar * np.cos(angles)
     y = lidar * np.sin(angles)
@@ -28,6 +34,7 @@ def plot_lidar(lidar, ax):
     ax.set_ylim((-2, 6))
 
 
+# 可视化几条训练样本，便于理解序列数据结构。
 sns.set()
 fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(14, 4))
 plot_lidar(x_train[0, 0, :, 0], ax1)
@@ -40,25 +47,23 @@ fig.suptitle("LIDAR collision avoidance training examples")
 fig.savefig("lidar_examples.png")
 
 
-# Build the network
-
+# 从数据集中推导每个时间步的传感器张量形状。
 N = x_train.shape[2]
 channels = x_train.shape[3]
 
+# 为控制头手动构造一套 NCP wiring。
 wiring = kncp.wirings.NCP(
-    inter_neurons=12,  # Number of inter neurons
-    command_neurons=8,  # Number of command neurons
-    motor_neurons=1,  # Number of motor neurons
-    sensory_fanout=4,  # How many outgoing synapses has each sensory neuron
-    inter_fanout=4,  # How many outgoing synapses has each inter neuron
-    recurrent_command_synapses=4,  # Now many recurrent synapses are in the
-    # command neuron layer
-    motor_fanin=6,  # How many incomming syanpses has each motor neuron
+    inter_neurons=12,
+    command_neurons=8,
+    motor_neurons=1,
+    sensory_fanout=4,
+    inter_fanout=4,
+    recurrent_command_synapses=4,
+    motor_fanin=6,
 )
 rnn_cell = LTCCell(wiring)
 
-# We need to use the TimeDistributed layer to independently apply the
-# Conv1D/MaxPool1D/Dense over each time-step of the input time-series.
+# 在每个时间步独立应用 1D 卷积，再把提取出来的特征送入 LTC 控制器。
 model = keras.models.Sequential(
     [
         keras.layers.InputLayer(input_shape=(None, N, channels)),
@@ -84,8 +89,7 @@ model.compile(
 
 model.summary(line_length=100)
 
-# Plot the network architecture
-
+# 单独把线路拓扑可视化出来，与时序模型主体分开查看。
 sns.set_style("white")
 plt.figure(figsize=(12, 12))
 legend_handles = rnn_cell.draw_graph(
@@ -96,15 +100,17 @@ sns.despine(left=True, bottom=True)
 plt.tight_layout()
 plt.savefig("architecture.png")
 
-# Evaluate the model before training
+# 训练前后都做一次评估，展示拟合带来的效果提升。
 print("Validation set MSE before training")
 model.evaluate(x_valid, y_valid)
 
-# Train the model
 model.fit(
-    x=x_train, y=y_train, batch_size=32, epochs=20, validation_data=(x_valid, y_valid)
+    x=x_train,
+    y=y_train,
+    batch_size=32,
+    epochs=20,
+    validation_data=(x_valid, y_valid),
 )
 
-# Evaluate the model again after the training
 print("Validation set MSE after training")
 model.evaluate(x_valid, y_valid)
