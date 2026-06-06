@@ -11,17 +11,21 @@
 - 作者试图把“深层网络的层数”推广为“连续时间上的流动过程”。
 - 经典残差网络的单层更新
 
-$$
+```math
+
 h_{t+1} = h_t + f(h_t, \theta_t)
-$$
+
+```
 
 公式解释：这表示下一层的隐藏状态等于当前状态加上一个残差增量。作者的核心观察是，这看起来就像一次数值积分中的 Euler 更新。
 
 - 当步长趋于 0、层数趋于无穷时，离散层叠就自然过渡为常微分方程：
 
-$$
+```math
+
 \frac{d h(t)}{d t} = f(h(t), t, \theta)
-$$
+
+```
 
 公式解释：左边是“状态对时间的变化率”，右边是神经网络给出的动力学规律。也就是说，网络不再是一层一层跳，而是在连续时间中流动。
 
@@ -48,25 +52,31 @@ $$
 
 ResNet 的离散更新可以写成：
 
-$$
+```math
+
 h_{t+1} = h_t + f(h_t, \theta_t)
-$$
+
+```
 
 公式解释：每一层都只是在上一层状态基础上加一个小修正项。
 
 如果把层索引看成时间，把每层增量看成一步 Euler：
 
-$$
+```math
+
 h(t + \Delta t) \approx h(t) + \Delta t \, f(h(t), t, \theta)
-$$
 
-公式解释：这里的 $\Delta t$ 表示一个很小的时间步长。意思是，状态在一个很短时间后，等于当前状态加上“变化率乘时间”。
+```
 
-两边同时除以 $\Delta t$，并让 $\Delta t \to 0$，就得到
+公式解释：这里的 ``\Delta t`` 表示一个很小的时间步长。意思是，状态在一个很短时间后，等于当前状态加上“变化率乘时间”。
 
-$$
+两边同时除以 ``\Delta t``，并让 ``\Delta t \to 0``，就得到
+
+```math
+
 \frac{d h(t)}{d t} = f(h(t), t, \theta)
-$$
+
+```
 
 公式解释：当步长无限小，差分商就变成导数。这一步把离散网络正式变成了连续时间动力系统。
 
@@ -79,19 +89,23 @@ $$
 
 ### 3.2 ODE 层的定义
 
-若已知初始状态 $z(t_0)$，则输出状态定义为
+若已知初始状态 ``z(t_0)``，则输出状态定义为
 
-$$
+```math
+
 z(t_1) = \text{ODESolve}(z(t_0), f, t_0, t_1, \theta)
-$$
 
-公式解释：从初始时刻 $t_0$ 的状态出发，按微分方程 $\dot z = f(z,t,\theta)$ 一直积分到终点 $t_1$，得到最终输出。
+```
+
+公式解释：从初始时刻 ``t_0`` 的状态出发，按微分方程 ``\dot z = f(z,t,\theta)`` 一直积分到终点 ``t_1``，得到最终输出。
 
 损失可记为
 
-$$
+```math
+
 L(z(t_1)) = L(\text{ODESolve}(z(t_0), f, t_0, t_1, \theta))
-$$
+
+```
 
 公式解释：训练时的损失，不是直接由某一层输出得到，而是由 ODE 求解器积分后的终点状态决定。
 
@@ -103,59 +117,73 @@ $$
 
 定义某时刻状态的损失梯度
 
-$$
-a(t) = \frac{\partial L}{\partial z(t)}
-$$
+```math
 
-公式解释：$a(t)$ 表示“如果时刻 $t$ 的状态变一点点，损失会变多少”。它就是连续时间版本的反向传播信号。
+a(t) = \frac{\partial L}{\partial z(t)}
+
+```
+
+公式解释：``a(t)`` 表示“如果时刻 ``t`` 的状态变一点点，损失会变多少”。它就是连续时间版本的反向传播信号。
 
 ### 4.2 推导伴随动力学
 
 状态满足
 
-$$
+```math
+
 \frac{d z(t)}{d t} = f(z(t), t, \theta)
-$$
+
+```
 
 公式解释：这是前向过程本身，说明隐藏状态怎么随时间演化。
 
-考虑一个极小时间增量 $\varepsilon$，有
+考虑一个极小时间增量 ``\varepsilon``，有
 
-$$
+```math
+
 z(t + \varepsilon) = z(t) + \varepsilon f(z(t), t, \theta) + o(\varepsilon)
-$$
+
+```
 
 公式解释：这是一阶 Taylor 展开。意思是短时间内，状态变化大约等于“变化率乘以时间步长”。
 
 由链式法则，
 
-$$
-a(t) = a(t+\varepsilon)\frac{\partial z(t+\varepsilon)}{\partial z(t)}
-$$
+```math
 
-公式解释：时刻 $t$ 的梯度，等于“下一时刻的梯度”乘上“下一时刻状态对当前状态的依赖”。这和普通反向传播完全同源。
+a(t) = a(t+\varepsilon)\frac{\partial z(t+\varepsilon)}{\partial z(t)}
+
+```
+
+公式解释：时刻 ``t`` 的梯度，等于“下一时刻的梯度”乘上“下一时刻状态对当前状态的依赖”。这和普通反向传播完全同源。
 
 而
 
-$$
+```math
+
 \frac{\partial z(t+\varepsilon)}{\partial z(t)}
 = I + \varepsilon \frac{\partial f}{\partial z(t)} + o(\varepsilon)
-$$
 
-公式解释：这个 Jacobian 表示一步小更新对当前状态的线性响应，其中 $I$ 是恒等映射，$\partial f/\partial z$ 表示动力学对状态的敏感度。
+```
+
+公式解释：这个 Jacobian 表示一步小更新对当前状态的线性响应，其中 ``I`` 是恒等映射，``\partial f/\partial z`` 表示动力学对状态的敏感度。
 
 于是
 
-$$
+```math
+
 a(t) = a(t+\varepsilon)\left(I + \varepsilon \frac{\partial f}{\partial z(t)}\right) + o(\varepsilon)
-$$
 
-移项、除以 $\varepsilon$、令 $\varepsilon \to 0$，得到
+```
 
-$$
+移项、除以 ``\varepsilon``、令 ``\varepsilon \to 0``，得到
+
+```math
+
 \frac{d a(t)}{d t}
 = - a(t)^\top \frac{\partial f(z(t), t, \theta)}{\partial z}
-$$
+
+```
 
 公式解释：这就是伴随方程。意思是，梯度本身也遵守一个反向时间的微分方程，它由前向动力学的 Jacobian 决定。
 
@@ -167,9 +195,11 @@ $$
 
    我们想求的是损失对中间状态的敏感度：
 
-$$
+```math
+
 a(t) = \frac{\partial L}{\partial z(t)}
-$$
+
+```
 
    这和离散网络里的“某一层梯度”是同一个概念，只不过现在层变成了连续时间。
 
@@ -177,15 +207,19 @@ $$
 
    由于前向动力学满足
 
-$$
+```math
+
 \frac{d z(t)}{d t} = f(z(t), t, \theta)
-$$
 
-   所以在很短的时间 $\varepsilon$ 内，可以用一阶近似写成
+```
 
-$$
+   所以在很短的时间 ``\varepsilon`` 内，可以用一阶近似写成
+
+```math
+
 z(t+\varepsilon) \approx z(t) + \varepsilon f(z(t), t, \theta)
-$$
+
+```
 
    这一步就相当于连续时间里的“一小步 Euler 更新”。
 
@@ -193,18 +227,22 @@ $$
 
    因为损失最终依赖的是终点，但中间状态会影响后续所有状态，所以有
 
-$$
+```math
+
 \frac{\partial L}{\partial z(t)}
 =
 \frac{\partial L}{\partial z(t+\varepsilon)}
 \frac{\partial z(t+\varepsilon)}{\partial z(t)}
-$$
+
+```
 
    也就是
 
-$$
+```math
+
 a(t) = a(t+\varepsilon)\frac{\partial z(t+\varepsilon)}{\partial z(t)}
-$$
+
+```
 
    这一步本质上就是普通神经网络反向传播里的“上游梯度乘局部 Jacobian”。
 
@@ -212,57 +250,69 @@ $$
 
    由
 
-$$
+```math
+
 z(t+\varepsilon) \approx z(t) + \varepsilon f(z(t), t, \theta)
-$$
 
-   对 $z(t)$ 求导，可得
+```
 
-$$
+   对 ``z(t)`` 求导，可得
+
+```math
+
 \frac{\partial z(t+\varepsilon)}{\partial z(t)}
 = I + \varepsilon \frac{\partial f}{\partial z(t)} + o(\varepsilon)
-$$
 
-   这里的 $I$ 表示“如果没有额外变化，状态对自己求导就是恒等映射”，而
-   $\partial f / \partial z$ 表示动力学函数对状态的局部线性响应。
+```
+
+   这里的 ``I`` 表示“如果没有额外变化，状态对自己求导就是恒等映射”，而
+   ``\partial f / \partial z`` 表示动力学函数对状态的局部线性响应。
 
 5. 把结果代回去，再取极限。
 
    代回链式法则：
 
-$$
+```math
+
 a(t) = a(t+\varepsilon)\left(I + \varepsilon \frac{\partial f}{\partial z(t)}\right) + o(\varepsilon)
-$$
+
+```
 
    把它整理成“差分商”的形式：
 
-$$
+```math
+
 \frac{a(t+\varepsilon)-a(t)}{\varepsilon}
 =
 -a(t+\varepsilon)\frac{\partial f}{\partial z(t)} + o(1)
-$$
 
-   然后令 $\varepsilon \to 0$，就得到
+```
 
-$$
+   然后令 ``\varepsilon \to 0``，就得到
+
+```math
+
 \frac{d a(t)}{d t}
 = - a(t)^\top \frac{\partial f(z(t), t, \theta)}{\partial z}
-$$
+
+```
 
    负号来自“我们是在从终点往起点倒着传播梯度”。所以这条方程可以理解为：
    前向状态怎么流动，反向梯度就按 Jacobian 的转置结构反向流动。
 
 ### 4.3 为什么要反向积分
 
-损失只直接依赖终点 $z(t_1)$，因此终点条件已知：
+损失只直接依赖终点 ``z(t_1)``，因此终点条件已知：
 
-$$
+```math
+
 a(t_1) = \frac{\partial L}{\partial z(t_1)}
-$$
+
+```
 
 公式解释：我们最先知道的是终点的梯度，因为损失直接定义在终点输出上。
 
-然后从 $t_1$ 反向积分到 $t_0$，就能恢复所有时刻的梯度敏感度。
+然后从 ``t_1`` 反向积分到 ``t_0``，就能恢复所有时刻的梯度敏感度。
 
 这相当于把“反向传播”本身也写成一个 ODE。
 
@@ -270,38 +320,46 @@ $$
 
 把参数看作增广状态中的常量项，可得
 
-$$
+```math
+
 \frac{dL}{d\theta}
 = - \int_{t_1}^{t_0}
 a(t)^\top \frac{\partial f(z(t), t, \theta)}{\partial \theta}\, dt
-$$
 
-公式解释：这条公式表示，参数在每个时刻对动力学的影响都会累积到最终损失里。$a(t)$ 负责衡量“这个时刻重要不重要”，$\partial f/\partial\theta$ 负责衡量“参数对动力学影响多大”。
+```
+
+公式解释：这条公式表示，参数在每个时刻对动力学的影响都会累积到最终损失里。``a(t)`` 负责衡量“这个时刻重要不重要”，``\partial f/\partial\theta`` 负责衡量“参数对动力学影响多大”。
 
 ### 4.4.1 参数梯度怎么来的
 
 如果把上面的伴随法继续往前推一步，就能理解为什么参数梯度是一个时间积分。
 
-1. 参数 $\theta$ 不会像状态 $z(t)$ 那样随时间自己演化，但它会通过 $f(z(t), t, \theta)$ 影响整条轨迹。
-2. 因此，某个时刻的一个小参数扰动 $d\theta$，会先引起动力学右端项的变化：
+1. 参数 ``\theta`` 不会像状态 ``z(t)`` 那样随时间自己演化，但它会通过 ``f(z(t), t, \theta)`` 影响整条轨迹。
+2. 因此，某个时刻的一个小参数扰动 ``d\theta``，会先引起动力学右端项的变化：
 
-$$
+```math
+
 \frac{\partial f(z(t), t, \theta)}{\partial \theta} d\theta
-$$
 
-3. 这个变化再通过伴随变量 $a(t)$ 映射到损失变化上，所以瞬时贡献大致是
+```
 
-$$
+3. 这个变化再通过伴随变量 ``a(t)`` 映射到损失变化上，所以瞬时贡献大致是
+
+```math
+
 a(t)^\top \frac{\partial f(z(t), t, \theta)}{\partial \theta} d\theta
-$$
+
+```
 
 4. 最后把所有时刻的贡献沿时间累加，就得到积分形式：
 
-$$
+```math
+
 \frac{dL}{d\theta}
 = - \int_{t_1}^{t_0}
 a(t)^\top \frac{\partial f(z(t), t, \theta)}{\partial \theta}\, dt
-$$
+
+```
 
 一句话理解：参数不是只在某一层起作用，而是在整条连续轨迹上持续影响动力学，所以它的梯度天然是“沿时间积分”的结果。
 
@@ -309,16 +367,18 @@ $$
 
 若损失在多个时刻都定义，例如
 
-$$
+```math
+
 L = \sum_i L_i(z(t_i))
-$$
+
+```
 
 公式解释：总损失由多个观测时刻的局部损失加总而成，比如一条时间序列上每个观测点都算误差。
 
 则反向传播需要分段进行：
 
 1. 在相邻观测时刻之间反向积分伴随方程。
-2. 每经过一个观测点 $t_i$，把该点的直接损失梯度加到伴随变量上。
+2. 每经过一个观测点 ``t_i``，把该点的直接损失梯度加到伴随变量上。
 
 这与离散 RNN 的 BPTT 非常相似，只不过时间是连续的。
 
@@ -328,11 +388,13 @@ $$
 
 ### 5.1 离散 normalizing flow 的困难
 
-离散可逆变换 $z_1 = f(z_0)$ 中，密度变换满足
+离散可逆变换 ``z_1 = f(z_0)`` 中，密度变换满足
 
-$$
+```math
+
 \log p(z_1) = \log p(z_0) - \log \left|\det \frac{\partial f}{\partial z_0}\right|
-$$
+
+```
 
 公式解释：做一次可逆变换后，概率密度要乘 Jacobian 的体积缩放因子。困难就在于高维时求行列式很贵。
 
@@ -340,16 +402,20 @@ $$
 
 若状态满足连续动力学
 
-$$
+```math
+
 \frac{d z(t)}{d t} = f(z(t), t)
-$$
+
+```
 
 则对数密度的变化率满足
 
-$$
+```math
+
 \frac{\partial \log p(z(t))}{\partial t}
 = - \operatorname{tr}\left(\frac{\partial f}{\partial z(t)}\right)
-$$
+
+```
 
 公式解释：连续流里，不再需要每一步都算完整行列式，只需计算 Jacobian 的 trace，也就是各维局部膨胀/收缩率的总和。
 
@@ -357,25 +423,29 @@ $$
 
 推导本质上是把离散变量替换公式在无穷小时间步上取极限：
 
-1. 令小步映射为 $T_\varepsilon$。
+1. 令小步映射为 ``T_\varepsilon``。
 2. 对
 
-$$
+```math
+
 \log p(z(t+\varepsilon)) - \log p(z(t))
-$$
+
+```
 
 做一阶展开。
 3. 对 Jacobian 的行列式求导，并使用
 
-$$
+```math
+
 \det(I + \varepsilon J) = 1 + \varepsilon \operatorname{tr}(J) + o(\varepsilon)
-$$
+
+```
 
 公式解释：这个近似说明，当扰动很小时，体积变化的一阶主项正比于 trace，而不是完整行列式。
 
-4. 令 $\varepsilon \to 0$。
+4. 令 ``\varepsilon \to 0``。
 
-最终把原本的 $\log\det$ 问题降成了 trace 问题。
+最终把原本的 ``\log\det`` 问题降成了 trace 问题。
 
 这使得 continuous normalizing flow 可以更高效地做精确似然学习。
 
@@ -387,26 +457,32 @@ $$
 
 潜变量初值先从先验采样：
 
-$$
+```math
+
 z_{t_0} \sim p(z_{t_0})
-$$
+
+```
 
 公式解释：先随机生成一个潜在初始状态，后面的整条轨迹都由它决定。
 
 然后通过连续动力学演化到任意观测时刻：
 
-$$
+```math
+
 z_{t_1}, \dots, z_{t_N}
 = \text{ODESolve}(z_{t_0}, f, \theta_f, t_0, \dots, t_N)
-$$
+
+```
 
 公式解释：给定任意一组时间戳，ODE 都能直接把潜在状态积分到这些时间点，因此特别适合不规则采样数据。
 
 最后观测由解码器生成：
 
-$$
+```math
+
 x_{t_i} \sim p(x \mid z_{t_i}, \theta_x)
-$$
+
+```
 
 公式解释：每个时刻的观测值都由对应的潜在状态生成。
 
@@ -422,18 +498,20 @@ $$
 
 采用 VAE 风格：
 
-1. 用 RNN 编码器从观测中推断 $q_\phi(z_0 \mid x_{1:N})$。
-2. 从该近似后验采样初值 $z_0$。
+1. 用 RNN 编码器从观测中推断 ``q_\phi(z_0 \mid x_{1:N})``。
+2. 从该近似后验采样初值 ``z_0``。
 3. 用 ODE 演化整条潜在轨迹。
 4. 用 ELBO 训练。
 
 若还要显式建模观测发生时间，则可再引入非齐次泊松过程：
 
-$$
+```math
+
 \log p(t_1,\dots,t_N)
 = \sum_i \log \lambda(z(t_i))
 - \int_{t_{\text{start}}}^{t_{\text{end}}} \lambda(z(t))\, dt
-$$
+
+```
 
 公式解释：第一项奖励模型在真实观测时刻给出高事件强度，第二项惩罚整个时间区间内过高的总强度，这正是非齐次泊松过程的标准似然形式。
 
@@ -441,7 +519,7 @@ $$
 
 从实现角度看，这篇论文把神经网络分成两层语义：
 
-1. 动力学网络 $f$ 负责定义“怎么变化”；
+1. 动力学网络 ``f`` 负责定义“怎么变化”；
 2. 求解器负责决定“按多细的步长积分”。
 
 因此计算量不再由手工设定的层数决定，而由以下因素共同决定：
@@ -458,7 +536,7 @@ $$
 ### 8.1 图像分类
 
 - ODE-Net 在 MNIST 上精度接近 ResNet。
-- 参数量更少，且理论上内存消耗为 $O(1)$。
+- 参数量更少，且理论上内存消耗为 ``O(1)``。
 - 前向求解误差容差可以显式调节速度和精度。
 
 ### 8.2 连续 normalizing flow
