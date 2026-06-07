@@ -20,6 +20,8 @@ import ncps
 from . import CfCCell, WiredCfCCell
 from .lstm import LSTMCell
 
+# 中文注释：导入必要的 PyTorch 模块和 ncps 库中的 CfCCell、WiredCfCCell 以及自定义 LSTMCell
+
 
 class CfC(nn.Module):
     def __init__(
@@ -61,14 +63,17 @@ class CfC(nn.Module):
         """
 
         super(CfC, self).__init__()
+        # 中文注释：保存输入参数到实例变量
         self.input_size = input_size
         self.wiring_or_units = units
         self.proj_size = proj_size
         self.batch_first = batch_first
         self.return_sequences = return_sequences
 
+        # 中文注释：判断是否使用 wiring 模式（稀疏连接结构）
         if isinstance(units, ncps.wirings.Wiring):
             self.wired_mode = True
+            # 中文注释：wiring 模式下不支持 backbone 相关参数
             if backbone_units is not None:
                 raise ValueError(f"Cannot use backbone_units in wired mode")
             if backbone_layers is not None:
@@ -79,6 +84,7 @@ class CfC(nn.Module):
             self.wiring = units
             self.state_size = self.wiring.units
             self.output_size = self.wiring.output_dim
+            # 中文注释：初始化带 wiring 的 CfC 单元
             self.rnn_cell = WiredCfCCell(
                 input_size,
                 self.wiring_or_units,
@@ -86,11 +92,13 @@ class CfC(nn.Module):
             )
         else:
             self.wired_false = True
+            # 中文注释：设置 backbone 默认参数
             backbone_units = 128 if backbone_units is None else backbone_units
             backbone_layers = 1 if backbone_layers is None else backbone_layers
             backbone_dropout = 0.0 if backbone_dropout is None else backbone_dropout
             self.state_size = units
             self.output_size = self.state_size
+            # 中文注释：初始化普通 CfC 单元
             self.rnn_cell = CfCCell(
                 input_size,
                 self.wiring_or_units,
@@ -100,10 +108,12 @@ class CfC(nn.Module):
                 backbone_layers,
                 backbone_dropout,
             )
+        # 中文注释：是否使用混合记忆（LSTM + CfC）
         self.use_mixed = mixed_memory
         if self.use_mixed:
             self.lstm = LSTMCell(input_size, self.state_size)
 
+        # 中文注释：初始化输出投影层
         if proj_size is None:
             self.fc = nn.Identity()
         else:
@@ -117,17 +127,21 @@ class CfC(nn.Module):
         :param timespans:
         :return: A pair (output, hx), where output and hx the final hidden state of the RNN
         """
+        # 中文注释：获取输入设备和判断是否为批量输入
         device = input.device
         is_batched = input.dim() == 3
         batch_dim = 0 if self.batch_first else 1
         seq_dim = 1 if self.batch_first else 0
+        # 中文注释：如果不是批量输入，添加批量维度
         if not is_batched:
             input = input.unsqueeze(batch_dim)
             if timespans is not None:
                 timespans = timespans.unsqueeze(batch_dim)
 
+        # 中文注释：获取批量大小和序列长度
         batch_size, seq_len = input.size(batch_dim), input.size(seq_dim)
 
+        # 中文注释：初始化隐藏状态
         if hx is None:
             h_state = torch.zeros((batch_size, self.state_size), device=device)
             c_state = (
@@ -136,11 +150,13 @@ class CfC(nn.Module):
                 else None
             )
         else:
+            # 中文注释：检查混合记忆模式下的状态输入
             if self.use_mixed and isinstance(hx, torch.Tensor):
                 raise RuntimeError(
                     "Running a CfC with mixed_memory=True, requires a tuple (h0,c0) to be passed as state (got torch.Tensor instead)"
                 )
             h_state, c_state = hx if self.use_mixed else (hx, None)
+            # 中文注释：检查状态维度是否正确
             if is_batched:
                 if h_state.dim() != 2:
                     msg = (
@@ -159,6 +175,7 @@ class CfC(nn.Module):
                 h_state = h_state.unsqueeze(0)
                 c_state = c_state.unsqueeze(0) if c_state is not None else None
 
+        # 中文注释：遍历时间步处理序列
         output_sequence = []
         for t in range(seq_len):
             if self.batch_first:
@@ -168,19 +185,25 @@ class CfC(nn.Module):
                 inputs = input[t]
                 ts = 1.0 if timespans is None else timespans[t].squeeze()
 
+            # 中文注释：如果使用混合记忆，先经过 LSTM 单元
             if self.use_mixed:
                 h_state, c_state = self.lstm(inputs, (h_state, c_state))
+            # 中文注释：经过 CfC 单元更新隐藏状态
             h_out, h_state = self.rnn_cell.forward(inputs, h_state, ts)
+            # 中文注释：如果需要返回完整序列，保存每个时间步的输出
             if self.return_sequences:
                 output_sequence.append(self.fc(h_out))
 
+        # 中文注释：拼接输出序列或只取最后一步
         if self.return_sequences:
             stack_dim = 1 if self.batch_first else 0
             readout = torch.stack(output_sequence, dim=stack_dim)
         else:
             readout = self.fc(h_out)
+        # 中文注释：准备返回的最终状态
         hx = (h_state, c_state) if self.use_mixed else h_state
 
+        # 中文注释：如果不是批量输入，移除批量维度
         if not is_batched:
             # batchless  mode
             readout = readout.squeeze(batch_dim)
